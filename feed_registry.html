@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed Registry</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#14181c;--mute:#66717c;--line:#e2e6ea;--accent:#1f5eff;--bad:#c8261b;--ok:#16794a;--hover:#f1f4f8;--chip:#eaf0ff;--chip-ink:#1f4fd6;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1215;--panel:#171b20;--ink:#e9edf1;--mute:#98a3ad;--line:#2a3037;--accent:#5b8cff;--bad:#ff6b60;--ok:#4cc38a;--hover:#1e2329;--chip:#1d2b4d;--chip-ink:#9db8ff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:22px 16px 40px}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.bar h1{font-size:21px;margin:0}
+.bar .grow{flex:1}
+.note{color:var(--mute);font-size:12.5px;font-weight:400}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+button{font:inherit;font-weight:600;font-size:14px;min-height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.del{color:var(--bad)}
+button.back{border:0;background:none;padding:0;color:var(--accent);min-height:32px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{font-family:var(--mono);font-size:13px;line-height:1.55;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mono{font-family:var(--mono)}
+
+/* list screen */
+.search{margin-bottom:12px;font-size:15px;padding:11px 14px}
+.grid{width:100%;border-collapse:collapse;font-size:14px}
+.grid th{text-align:left;font-size:12.5px;font-weight:600;color:var(--mute);padding:0;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+.grid th button{border:0;background:none;color:inherit;font:inherit;font-weight:600;width:100%;text-align:left;padding:10px 14px;min-height:0;border-radius:0}
+.grid th button:hover{color:var(--ink)}
+.grid th[aria-sort] button{color:var(--ink)}
+.grid th:first-child{border-top-left-radius:10px}.grid th:last-child{border-top-right-radius:10px}
+.grid td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.grid tbody tr:last-child td{border-bottom:0}
+.grid tbody tr{cursor:pointer}
+.grid tbody tr:hover td{background:var(--hover)}
+.grid tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.gtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.gtabs button{font-family:var(--mono);font-size:13px}
+.gtabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.gcard{padding:20px;margin-bottom:14px}
+.gcard h2{font-size:18px;margin:0 0 4px;font-family:var(--mono)}
+.gcard h3{font-size:14px;margin:20px 0 8px}
+.endpoint{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--hover);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:13px var(--mono)}
+.endpoint .verb{background:#16794a;color:#fff;border-radius:5px;padding:1px 7px;font-weight:700;font-size:12px}
+.ftable{width:100%;border-collapse:collapse;font-size:13.5px}
+.ftable th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--hover);white-space:nowrap}
+.ftable td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ftable td.f{font-family:var(--mono);font-weight:600;white-space:nowrap}
+.ftable td.c{text-align:center}
+.ftable .miss{color:var(--mute);font-style:italic}
+.codetabs{display:flex;gap:4px;margin-bottom:-1px}
+.codetabs button{border-bottom-left-radius:0;border-bottom-right-radius:0;min-height:32px;font-size:13px}
+.codetabs button[aria-selected=true]{background:var(--hover);border-bottom-color:var(--hover)}
+.codehead{display:flex;align-items:flex-end;gap:8px}.codehead .grow{flex:1}
+pre.code2{margin:0;padding:12px 14px;background:var(--hover);border:1px solid var(--line);border-radius:0 8px 8px 8px;font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.vres div{font-size:13px;padding:7px 10px;border-radius:7px;margin-top:6px}
+.vres .e{background:#fde8e6;color:var(--bad)}.vres .w{background:#fff1d6;color:#7a4a00}.vres .g{background:#e3f4ea;color:var(--ok)}
+@media (prefers-color-scheme:dark){.vres .e{background:#3d1916}.vres .w{background:#3a2c12;color:#f0b357}.vres .g{background:#173226}}
+.resp li{margin:3px 0}
+@media(max-width:640px){.ftable thead{display:none}.ftable tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--line)}.ftable td{border:0;padding:2px 0}.ftable td.d,.ftable td.ex,.ftable td[data-l]{grid-column:1/-1}.ftable td.c{text-align:left}.ftable td[data-l]::before{content:attr(data-l) ': ';color:var(--mute)}}
+.acc{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--hover)}
+#accSrc[readonly]{background:var(--hover);color:var(--mute);cursor:default}
+.nsrow{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.nsrow:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.nspre{flex:none;display:flex;align-items:center;padding:0 0 0 11px;color:var(--mute);font-size:14px;white-space:nowrap}
+.nsrow input{flex:1 1 auto;min-width:0;border:0;padding-left:0;background:transparent;outline:none}
+.acc .sub{font-size:12px;color:var(--mute);margin:0 0 4px}
+.accsrc{display:grid;grid-template-columns:minmax(0,260px) auto;gap:4px 10px;align-items:center;margin-bottom:10px}
+.accsrc .sub{grid-column:1/-1}
+.arule{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 36px;gap:8px;align-items:center;margin-bottom:6px}
+.arule select{font:inherit;font-size:14px;font-family:var(--mono);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:38px}
+.arule .arrow{color:var(--mute);font-size:13px;white-space:nowrap}
+.arule .x{padding:0;min-height:36px;color:var(--mute);font-size:18px;font-weight:400}
+.acc pre.schema{margin-top:10px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}
+.accnote{background:#eaf0ff;color:#1f4fd6;border-radius:8px;padding:9px 12px;font-size:13px;margin-top:10px}
+@media (prefers-color-scheme:dark){.accnote{background:#1d2b4d;color:#9db8ff}}
+@media(max-width:560px){.accsrc{grid-template-columns:1fr}.arule{grid-template-columns:minmax(0,1fr) 36px}.arule .arrow{grid-column:1/-1;order:2}.arule input{order:3}.arule .x{grid-row:1;grid-column:2}}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.pill.on{background:#e3f4ea;color:var(--ok)}.pill.off{background:var(--hover);color:var(--mute);border:1px solid var(--line)}
+@media (prefers-color-scheme:dark){.pill.on{background:#173226}}
+.grid tr.inactive td.n,.grid tr.inactive td.d{opacity:.55}
+.activebox{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 14px;font-weight:600}
+.activebox input{width:18px;height:18px;flex:none}
+.grid .ps{font-size:13px;max-width:210px}
+.grid td.d{min-width:160px}
+#detailView{max-width:960px;margin:0 auto}
+.gridbox{overflow-x:auto}
+.grid .n{font-family:var(--mono);font-weight:600;white-space:nowrap}
+.grid .d{color:var(--mute)}
+.grid .keys-cell{display:flex;flex-wrap:wrap;gap:4px}
+.grid .k{font:12px var(--mono);background:var(--hover);border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.grid .k.ik{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.grid .k.r{background:var(--chip);color:var(--chip-ink);border-color:transparent}
+.grid .num{text-align:right;white-space:nowrap;color:var(--mute)}
+.grid mark{background:var(--chip);color:var(--chip-ink);border-radius:3px}
+.legend{display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.empty{padding:28px 16px;text-align:center;color:var(--mute)}
+
+/* detail screen */
+.detail{padding:18px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 5px}
+label:first-child{margin-top:0}
+.params{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.params span{font:12.5px var(--mono);background:var(--chip);color:var(--chip-ink);border-radius:5px;padding:2px 7px}
+.keys{display:flex;flex-direction:column;gap:6px}
+.key{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto 36px;gap:8px;align-items:center}
+.key select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:38px}
+.key .req{display:flex;align-items:center;gap:6px;font-size:13px;margin:0;font-weight:400;white-space:nowrap}
+.keys.noreq .req.r{color:var(--bad)}
+.key .req.off{color:var(--mute);opacity:.55}
+.key .req input{width:16px;height:16px;flex:none}
+.key .x{padding:0;min-height:36px;color:var(--mute);font-size:18px;font-weight:400}
+.keyhead{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto 36px;gap:8px;font-size:12px;color:var(--mute);margin-bottom:4px}
+.keybar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+pre.schema{margin:10px 0 0;padding:12px 14px;background:var(--hover);border:1px solid var(--line);border-radius:8px;font:12.5px/1.55 var(--mono);overflow:auto;max-height:320px}
+.params span{cursor:pointer}
+.mv{display:flex;gap:2px}
+.mv button{width:30px;min-height:32px;padding:0;font-size:14px;color:var(--mute)}
+.warn{background:#fff1d6;color:#7a4a00;border-radius:8px;padding:9px 12px;font-size:13px;margin-top:10px}
+@media (prefers-color-scheme:dark){.warn{background:#3a2c12;color:#f0b357}}
+.ttl{display:flex;align-items:center;gap:8px}
+.ttl input{width:120px}
+.tryk{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--hover)}
+.tryk summary{cursor:pointer;font-size:13px;font-weight:600}
+.tryin{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
+.tryin label{margin:0 0 3px;font-weight:500;color:var(--mute)}
+.trykey{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:10px}
+.trykey code{font:13px var(--mono);overflow-wrap:anywhere}
+.trykey code.bad{color:var(--bad)}
+@media(max-width:560px){.key{display:flex;flex-wrap:wrap;gap:6px 12px}.key>input{flex:1 1 calc(100% - 140px);order:1}.key .mv{order:2}.key .x{order:3;width:36px}.key .req{order:4}.key .req:first-of-type{flex-basis:auto}.keyhead{display:none}}
+#nameRow[hidden] + label{margin-top:0}
+.activebox + #nameRow label{margin-top:0}
+
+.err{color:var(--bad);font-size:13px;margin-top:12px;white-space:pre-line}
+.ok{color:var(--ok);font-size:13px;margin-top:12px}
+.row{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1}
+[hidden]{display:none!important}
+@media(max-width:640px){.grid thead{display:none}.grid tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:10px 14px;border-bottom:1px solid var(--line)}.grid tbody tr:last-child{border-bottom:0}.grid td{padding:2px 0;border:0}.grid td.d,.grid td.kc{grid-column:1/-1}.grid td.u{grid-column:2;grid-row:1}.grid td.ns{grid-column:1/-1}.grid td.ps{grid-column:1/-1}.grid td.act{grid-column:1/-1}.grid td.ps:has(.note){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- List screen -->
+  <section id="listView">
+    <div class="bar">
+      <h1>Feed Registry</h1>
+      <span class="grow"></span>
+      <button id="guideBtn">Consumer guide</button>
+      <button id="exportBtn" aria-expanded="false">View feed_registry.json</button>
+      <button class="primary" id="new">+ New Feed</button>
+    </div>
+    <div id="exportBox" class="box" style="padding:14px;margin-bottom:12px" hidden>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <strong style="font-size:14px">feed_registry.json</strong><span class="note" id="writtenAt">every feed, keyed by feed type</span>
+        <span style="flex:1"></span>
+        <button type="button" id="copyJson">Copy</button>
+      </div>
+      <pre class="schema" id="exportOut" style="max-height:420px;margin:0"></pre>
+      <p class="note" id="exportMsg" style="margin:8px 0 0"></p>
+    </div>
+    <input id="q" class="search" type="search" placeholder="Search by feed type, namespace, preset name, description, field or prompt template" aria-label="Search feeds">
+    <div class="box gridbox">
+      <table class="grid">
+        <thead><tr>
+          <th data-col="name"><button type="button">Feed Type</button></th>
+          <th data-col="namespace"><button type="button">Namespace</button></th>
+          <th data-col="preset_name"><button type="button">Preset Name</button></th>
+          <th data-col="description"><button type="button">Description</button></th>
+          <th data-col="keys"><button type="button">Fields</button></th>
+          <th data-col="is_active"><button type="button">Active</button></th>
+          <th data-col="updated" style="text-align:right"><button type="button" style="text-align:right">Updated</button></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="legend"><span class="note" id="count"></span><span class="grow" style="flex:1"></span>
+      <span class="note"><span class="k r" style="font:12px var(--mono);background:var(--chip);color:var(--chip-ink);border-radius:5px;padding:1px 6px">field</span> required &nbsp;<span style="font:12px var(--mono);background:var(--hover);border:1px solid var(--line);border-radius:5px;padding:1px 6px">field</span> optional &nbsp;<span style="font:700 12px var(--mono);text-decoration:underline;text-underline-offset:3px">field</span> in Redis key</span></div>
+  </section>
+
+  <!-- Detail screen -->
+  <section id="guideView" hidden>
+    <div class="bar"><button class="back" id="guideBack">← Feed Registry</button></div>
+    <div class="bar"><h1>How to submit to a feed</h1></div>
+    <p class="note" style="margin:-8px 0 14px;font-size:14px">Pick a feed to see the payload it expects, a ready-to-send example, and code for services and agents. Paste your own payload at the bottom to check it before you send it.</p>
+    <div class="gtabs" id="gtabs" role="tablist" aria-label="Active feeds"></div>
+    <div id="guideBody"></div>
+  </section>
+
+  <section id="detailView" hidden>
+    <div class="bar">
+      <button class="back" id="back">← Feed Registry</button>
+    </div>
+    <div class="bar"><h1 id="title" class="mono"></h1><span class="grow"></span><button type="button" id="detailGuide">Consumer guide</button></div>
+    <form class="box detail" id="form" novalidate>
+      <label class="activebox" for="active"><input type="checkbox" id="active" checked> Active <span class="note" style="font-weight:400">· inactive feeds are kept but agents don't run them</span></label>
+      <div id="nameRow"><label for="name">Feed Type</label>
+      <input id="name" class="mono" placeholder="bios_my_feed" autocomplete="off"></div>
+      <label for="desc">Description</label>
+      <input id="desc" placeholder="What this feed is for">
+      <label for="ns">Redis namespace</label>
+      <div class="nsrow"><span class="nspre mono" aria-hidden="true">bios_feed_</span><input id="ns" class="mono" placeholder="my_feed" autocomplete="off" aria-label="Redis namespace, after the fixed prefix bios_feed_"></div>
+      <p class="note" id="nsHint" style="margin:5px 0 0"></p>
+      <label for="ttl">Result expiry (TTL)</label>
+      <div class="ttl"><input id="ttl" type="number" min="1" step="1" inputmode="numeric" placeholder="none"><span class="note">hours · leave empty to keep results until the feed changes</span></div>
+      <label>Fields</label>
+      <div class="keyhead"><span>Field name · In key fields, in this order, make the Redis key</span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="keys" id="keys"></div>
+      <p class="err" id="reqMsg" style="margin:6px 0 0" hidden>Mark at least one field as Required.</p>
+      <div class="keybar">
+        <button type="button" id="addKey">+ Add field</button>
+        <button type="button" id="showSchema" aria-expanded="false">Show schema</button>
+        <button type="button" id="showIndex" aria-expanded="false">Show Redis index</button>
+        <button type="button" id="showSample" aria-expanded="false">Show sample JSON</button>
+      </div>
+      <pre class="schema" id="schemaOut" hidden></pre>
+      <pre class="schema" id="indexOut" hidden></pre>
+      <div id="sampleBox" hidden><pre class="schema" id="sampleOut"></pre><p class="note" style="margin:5px 0 0">Example input that passes the schema. Values are made up from the field names; copy and edit them for testing.</p></div>
+      <details class="tryk" id="tryBox">
+        <summary>Preview Redis key</summary>
+        <div id="tryInputs" class="tryin"></div>
+        <div class="trykey"><span class="note">Redis key</span><code id="tryOut"></code></div>
+      </details>
+      <label>Access</label>
+      <p class="note" style="margin:0 0 8px">Entitlements: a user only gets results whose field values are listed in their access document. Map In key fields of this feed to a field of the user's <span class="mono">bios_users</span> document. Each feed field and each bios_users field can be used once. Leave empty for no value filtering.</p>
+      <div class="acc">
+        <div class="accsrc"><label for="accSrc" class="sub">Access namespace</label><input id="accSrc" class="mono" value="bios_users" readonly aria-readonly="true" title="Fixed for all feeds"><span class="note">fixed for all feeds · one document per user at <span class="mono" id="accDocKey">bios_users:&lt;soeid&gt;</span></span></div>
+        <div id="accRules"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="addRule">+ Add mapping</button>
+          <button type="button" id="showAccRedis" aria-expanded="false" aria-controls="accOut">Show Redis details</button>
+        </div>
+        <pre class="schema" id="accOut" hidden></pre>
+      </div>
+      <label for="preset">Preset Name</label>
+      <input id="preset" class="mono" placeholder="trigger_analysis_agent" autocomplete="off">
+      <p class="note" style="margin:5px 0 0">The name of the agent that runs this prompt.</p>
+      <label for="prompt">Prompt template</label>
+      <textarea id="prompt" rows="5" spellcheck="false" placeholder="Use {field} to insert a value"></textarea>
+      <div class="params" id="params" title="Click to insert"></div>
+      <div id="msg"></div>
+      <div class="warn" id="saveConfirm" role="alertdialog" aria-labelledby="scTitle" hidden>
+        <strong id="scTitle">The Redis key pattern will change</strong>
+        <p id="scBody" style="margin:6px 0 10px"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="primary" id="scYes">Save and clear old results</button>
+          <button type="button" id="scNo">Go back</button>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="primary" id="save">Save</button>
+        <button type="button" id="cancel">Cancel</button>
+        <span class="grow"></span>
+        <button type="button" class="del" id="del">Delete</button>
+      </div>
+      <p class="note" id="status" style="margin:10px 0 0"></p>
+    </form>
+  </section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Sample rows standing in for the prompt_config table
+const prompts = [
+  {name:'bios_company_summary', description:'Company news and price summary', updated:'2026-12-01', namespace:'bios_feed_company_summary', preset_name:'company_summary_agent', is_active:false, ttl_hours:24, key_fields:['GFCID','period'], sortable_keys:['GFCID'], text_keys:['GFCID'],
+   key_schema:{type:'object',required:['GFCID','company_name','period'],properties:{GFCID:{type:'string'},company_name:{type:'string'},period:{type:'string',enum:['1M','3M','1Y']}}},
+   user_prompt:'Summarize recent news and price performance for {company_name}\nover the last {period}.'},
+  {name:'bios_news_brief_by_region', description:'News brief by agent', updated:'2026-11-27', namespace:'bios_feed_news_brief_by_region', preset_name:'news_brief_agent', is_active:false, ttl_hours:1, key_fields:['region'], text_keys:['region'],
+   key_schema:{type:'object',required:['region','topic'],properties:{region:{type:'string',enum:['US','EMEA','APAC']},topic:{type:'string'}}},
+   user_prompt:'Write a morning brief on {topic} for the {region} desk.'},
+  {name:'bios_trigger_analysis', description:'Get analysis data based on sector and region', updated:'2026-12-05', namespace:'bios_feed_trigger_analysis', key_fields:['sector','region'], access:{source:'bios_users', rules:[{feed_field:'region', access_field:'sectors.region'}]}, text_keys:['sector','region'], preset_name:'trigger_analysis_agent_api',
+   key_schema:{type:'object',required:['sector','region','lookback_days','detail_level','research_mode'],
+     properties:{sector:{type:'string'},region:{type:'string'},lookback_days:{type:'string'},detail_level:{type:'string'},research_mode:{type:'string'}}},
+   user_prompt:'{\n  "type": "trigger_analysis",\n  "sectors": [{sector}],\n  "regions": [{region}],\n  "lookback_days": {lookback_days},\n  "detail_level": "{detail_level}",\n  "research_mode": "{research_mode}"\n}'},
+  {name:'bios_insights', description:'Get insights for subsidary companies.', updated:'2026-12-05', namespace:'bios_feed_insights', key_fields:['l2Gfcid','subsidairyName','subsidairyCountry','subsidairyGfcid'], access:{source:'bios_users', rules:[{feed_field:'l2Gfcid', access_field:'companies.gfcid'}]}, text_keys:['l2Gfcid'], preset_name:'gnb_enrich_insight_agent_api',
+   key_schema:{type:'object',required:['l2Gfcid','companyName','priority','subsidairyName','subsidairyCountry','subsidairyGfcid'],properties:{l2Gfcid:{type:'string'},companyName:{type:'string'},priority:{type:'string'},subsidairyName:{type:'string'},subsidairyCountry:{type:'string'},subsidairyGfcid:{type:'string'}}},
+   user_prompt:'CompanyName: {subsidairyName} CompanyCountry: {subsidairyCountry}'},
+];
+prompts.forEach(p => { if (p.is_active === undefined) p.is_active = true; });   // every feed is active unless switched off
+let restoredFromBrowser = false;
+let current = null;   // name of the open feed, or null for a new one
+let origSig = null;   // field names in order when the feed was opened
+let origNs = null;    // namespace when the feed was opened
+let keys = [];        // [{name, type, required, extra}] being edited
+const TYPES = ['string', 'integer', 'number', 'boolean'];
+
+// the In key field names, in order: this is what the Redis key is built from
+function keySig() { return keys.filter(k => k.inKey && k.name.trim()).map(k => k.name.trim()).join('|'); }
+function keysFromSchema(s, sortable = [], text = [], keyFields = null) {
+  const req = s.required || [];
+  return Object.entries(s.properties || {}).map(([name, p]) => {
+    const {type, description, ...extra} = p;          // keep enum, default etc. as-is
+    return {name, description: description || '', type: TYPES.includes(type) ? type : 'string', required: req.includes(name), inKey: keyFields ? keyFields.includes(name) : true, sortable: sortable.includes(name), text: text.includes(name), extra};
+  }).map(k => k.inKey ? k : {...k, sortable: false, text: false});   // only In key fields can be sorted or searched
+}
+function schemaFromKeys() {
+  const s = {type: 'object', required: [], properties: {}};
+  for (const k of keys) {
+    const n = k.name.trim(); if (!n) continue;
+    s.properties[n] = {type: k.type, ...(k.description && k.description.trim() ? {description: k.description.trim()} : {}), ...k.extra};
+    if (k.required) s.required.push(n);
+  }
+  if (!s.required.length) delete s.required;
+  return s;
+}
+function renderKeys() {
+  $('keys').innerHTML = keys.map((k, i) => `
+    <div class="key" data-i="${i}">
+      <input class="mono" data-f="name" value="${esc(k.name)}" placeholder="field_name" aria-label="Field name">
+      <label class="req" title="Part of the Redis key for each record"><input type="checkbox" data-f="inKey" ${k.inKey ? 'checked' : ''}> In key</label>
+      <label class="req r"><input type="checkbox" data-f="required" ${k.required ? 'checked' : ''}> Required</label>
+      <label class="req ${k.inKey ? '' : 'off'}" title="${k.inKey ? 'Adds SORTABLE to this field in the Redis index' : 'Only In key fields can be sorted'}"><input type="checkbox" data-f="sortable" ${k.sortable ? 'checked' : ''} ${k.inKey ? '' : 'disabled'}> Sortable</label>
+      <label class="req ${k.inKey ? '' : 'off'}" title="${k.inKey ? 'Also index as TEXT so it can be searched by words' : 'Only In key fields can be searched'}"><input type="checkbox" data-f="text" ${k.text ? 'checked' : ''} ${k.inKey ? '' : 'disabled'}> Searchable text</label>
+      <span class="mv"><button type="button" data-mv="-1" data-i="${i}" aria-label="Move ${esc(k.name || 'field')} up" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-mv="1" data-i="${i}" aria-label="Move ${esc(k.name || 'field')} down" ${i === keys.length - 1 ? 'disabled' : ''}>↓</button></span>
+      <button type="button" class="x" data-rm="${i}" aria-label="Remove ${esc(k.name || 'field')}" ${keys.length === 1 ? 'disabled title="A feed needs at least one field"' : ''}>×</button>
+    </div>`).join('') ;
+}
+// Redis index built from the keys: one index per prompt over JSON docs at <prompt>:<id>
+function redisIndex() {
+  const ns = nsFull() || NS_PREFIX + 'namespace';
+  const name = ns;   // records and index are named by namespace only
+  const ks = keys.filter(k => k.name.trim());
+  const ixk = ks.filter(k => k.inKey);             // only In key fields are indexed (searchable / sortable)
+  const ft = k => k.type === 'integer' || k.type === 'number' ? 'NUMERIC' : 'TAG';
+  const lines = ixk.map(k => `  $.${k.name.trim()} AS ${k.name.trim()} ${ft(k)}${k.sortable ? ' SORTABLE' : ''}`);
+  ixk.filter(k => k.text).forEach(k => lines.push(`  $.${k.name.trim()} AS ${k.name.trim()}_text TEXT`));
+  const sortBy = ixk.find(k => k.sortable);
+  const textKey = ixk.find(k => k.text);
+  const q = ixk.map(k => ft(k) === 'TAG' ? `@${k.name.trim()}:{<value>}` : `@${k.name.trim()}:[<min> <max>]`).join(' ');
+  const idk = ks.filter(k => k.inKey);
+  const docKey = `${name}:${idk.map(k => '<' + k.name.trim() + '>').join('|') || '<keys>'}`;
+  const example = `${name}:${idk.map((k, i) => 'value' + (i + 1)).join('|')}`;
+  return `# Redis key = namespace:<In key field values joined by |>\n# ${docKey}\n`
+    + (+$('ttl').value ? `# Expires after ${+$('ttl').value} h\n` : '')
+    + `JSON.SET ${example} $ '{${ks.map(k => { const j = idk.indexOf(k); return `"${k.name.trim()}":"${j >= 0 ? 'value' + (j + 1) : '…'}"`; }).join(',')}}'\n`
+    + (+$('ttl').value ? `EXPIRE ${example} ${+$('ttl').value * 3600}\n` : '') + `\n`
+    + `FT.CREATE idx:${name} ON JSON PREFIX 1 ${name}: SCHEMA\n${lines.join('\n') || '  (mark a field as In key)'}\n\n`
+    + `# Exact match on the In key fields\nFT.SEARCH idx:${name} "${q}"` + (sortBy ? ` SORTBY ${sortBy.name.trim()} ASC` : '')
+    + (textKey ? `\n\n# Word search on ${textKey.name.trim()}\nFT.SEARCH idx:${name} "@${textKey.name.trim()}_text:<words>"` : '');
+}
+// 3 + 4. build a record key from real values: normalise, and reject | in values
+const tryVals = {};
+let trySig = '';
+function normalise(v) { return v.trim().replace(/\s+/g, ' ').toLowerCase(); }
+function renderTry(ns, idKeys, reqSet) {
+  const sig = idKeys.map(n => n + (reqSet.has(n) ? '*' : '')).join(',');
+  if (sig !== trySig) {
+    trySig = sig;
+    $('tryInputs').innerHTML = idKeys.map(n => `<div><label for="try_${esc(n)}">${esc(n)}${reqSet.has(n) ? ' *' : ' (optional)'}</label><input id="try_${esc(n)}" data-try="${esc(n)}" value="${esc(tryVals[n] || '')}" placeholder="value"></div>`).join('')
+      || '<span class="note">Mark a field as In key to build a Redis key.</span>';
+  }
+  const out = $('tryOut'), vals = idKeys.map(n => tryVals[n] || '');
+  const bad = idKeys.filter(n => (tryVals[n] || '').includes('|'));
+  out.className = '';
+  if (!idKeys.length) out.textContent = '';
+  else if (bad.length) { out.className = 'bad'; out.textContent = `Rejected: ${bad.join(', ')} contains |, which separates field values.`; }
+  else if (idKeys.some(n => reqSet.has(n) && !(tryVals[n] || '').trim())) { out.className = 'bad'; out.textContent = 'Fill in every Required field.'; }
+  else out.textContent = `${ns || '<namespace>'}:${vals.map(normalise).join('|')}`;
+}
+// Sample input JSON built from the schema: enum -> first value, default -> default, else a guess from the field name
+function sampleValue(name, p) {
+  if (p.enum && p.enum.length) return p.enum[0];
+  if (p.default !== undefined) return p.default;
+  if (p.type === 'boolean') return true;
+  const n = name.toLowerCase();
+  const numeric = /days$|_count$|^count$|limit|^max_|^min_|size$/.test(n);
+  if (p.type === 'integer' || p.type === 'number') return /days/.test(n) ? 30 : 10;
+  if (numeric) return /days/.test(n) ? '30' : '10';   // a string field must stay a string to pass the schema
+  const guesses = [[/subsid.*(gfcid|id$)/, '1000654321'], [/gfcid|_id$|id$/, '1000123456'], [/country/, 'DE'], [/region/, 'EMEA'], [/sector/, 'Energy'],
+    [/ric/, 'AAPL.O'], [/subsid/, 'Acme Europe GmbH'], [/company|name/, 'Acme Holdings Ltd'], [/priority/, 'high'], [/period|horizon/, '1M'],
+    [/quarter/, 'Q4 2026'], [/topic/, 'interest rates'], [/level/, 'summary'], [/mode/, 'standard']];
+  for (const [re, v] of guesses) if (re.test(n)) return v;
+  return 'example';
+}
+function renderSample() {
+  if ($('sampleBox').hidden) return;
+  const s = schemaFromKeys(), out = {};
+  for (const [k, p] of Object.entries(s.properties)) out[k] = sampleValue(k, p);
+  $('sampleOut').textContent = JSON.stringify(out, null, 2);
+}
+function renderIndex() {
+  if (!$('indexOut').hidden) $('indexOut').textContent = redisIndex();
+}
+function toggle(btn, out, label) {
+  const open = out.hidden; out.hidden = !open;
+  btn.textContent = (open ? 'Hide ' : 'Show ') + label; btn.setAttribute('aria-expanded', String(open));
+}
+function renderSchema() {
+  if (!$('schemaOut').hidden) $('schemaOut').textContent = JSON.stringify(schemaFromKeys(), null, 2);
+}
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+// ---------- list screen ----------
+function hl(text, q) {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q);
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+let sort = {col: 'is_active', dir: 1};   // default: active feeds first, then by feed type
+function renderList() {
+  const q = $('q').value.trim().toLowerCase();
+  const val = (p, c) => c === 'is_active' ? (p.is_active ? 0 : 1) : c === 'keys' ? Object.keys(p.key_schema.properties || {}).length : String(p[c] || '').toLowerCase();
+  const hits = prompts
+    .filter(p => !q || [p.name, p.namespace || '', p.preset_name || '', p.description, p.user_prompt, ...Object.keys(p.key_schema.properties || {})].some(s => s.toLowerCase().includes(q)))
+    .sort((a, b) => { const x = val(a, sort.col), y = val(b, sort.col); return ((x < y ? -1 : x > y ? 1 : 0) * sort.dir) || a.name.localeCompare(b.name); });
+  $('rows').innerHTML = hits.map(p => {
+    const req = p.key_schema.required || [];
+    const kf = p.key_fields || Object.keys(p.key_schema.properties || {});
+    const keys = Object.keys(p.key_schema.properties || {}).map(k => `<span class="k ${req.includes(k) ? 'r' : ''} ${kf.includes(k) ? 'ik' : ''}">${hl(k, q)}</span>`).join('');
+    return `<tr tabindex="0" data-n="${esc(p.name)}" class="${p.is_active ? '' : 'inactive'}">
+      <td class="n">${hl(p.name, q)}</td>
+      <td class="ns"><span class="k">${hl(p.namespace || '', q)}</span></td>
+      <td class="ps">${p.preset_name ? `<span class="mono">${hl(p.preset_name, q).replace(/_/g, '_<wbr>')}</span>` : '<span class="note">—</span>'}</td>
+      <td class="d">${hl(p.description || 'No description', q)}</td>
+      <td class="kc"><div class="keys-cell">${keys}</div></td>
+      <td class="act">${p.is_active ? '<span class="pill on">Active</span>' : '<span class="pill off">Inactive</span>'}</td>
+      <td class="num u">${esc(p.updated)}</td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="empty">${q ? 'No feeds match “' + esc(q) + '”.' : 'No feeds yet.'}</td></tr>`;
+  const fz = n => n === 1 ? 'feed' : 'feeds';
+  $('count').textContent = q ? `${hits.length} of ${prompts.length} ${fz(prompts.length)}` : `${prompts.length} ${fz(prompts.length)}`;
+  renderExport();
+  document.querySelectorAll('.grid th').forEach(th => {
+    const on = th.dataset.col === sort.col;
+    if (on) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+    th.querySelector('button').dataset.arrow = on ? (sort.dir > 0 ? ' ↑' : ' ↓') : '';
+    th.querySelector('button').textContent = th.querySelector('button').textContent.replace(/ [↑↓]$/, '') + th.querySelector('button').dataset.arrow;
+  });
+}
+// ---------- export: the whole registry as one JSON object keyed by feed type ----------
+function registryJson() {
+  const out = {};
+  for (const p of [...prompts].sort((a, b) => a.name.localeCompare(b.name))) {
+    const fields = Object.keys(p.key_schema.properties || {});
+    const keyFields = (p.key_fields || fields).filter(f => fields.includes(f));
+    const sortable = (p.sortable_keys || []).filter(f => keyFields.includes(f));
+    const searchable = (p.text_keys || []).filter(f => keyFields.includes(f));
+    const ns = p.namespace || '';
+    out[p.name] = {
+      description: p.description || '',
+      preset_name: p.preset_name || '',
+      is_active: p.is_active !== false,
+      key_schema: p.key_schema,
+      prompt_template: p.user_prompt,
+      updated: p.updated,
+      ...(p.access ? {access: p.access} : {}),
+      redis: {
+        // settings people choose
+        namespace: ns,
+        key_fields: keyFields,
+        key_separator: '|',
+        key_normalize: 'trim_lowercase',
+        sortable_fields: sortable,
+        searchable_fields: searchable,
+        ttl_hours: p.ttl_hours || null,
+        // generated from the settings above on every save: never edit by hand
+        index: {
+          name: `idx:${ns}`,
+          on: 'JSON',
+          prefix: `${ns}:`,
+          fields: [
+            ...keyFields.map(f => ({path: `$.${f}`, as: f, type: 'TAG', sortable: sortable.includes(f)})),
+            ...searchable.map(f => ({path: `$.${f}`, as: `${f}_text`, type: 'TEXT', sortable: false})),
+          ],
+        },
+      },
+    };
+  }
+  return JSON.stringify(out, null, 2);
+}
+// ---------- client-side storage ----------
+// Every change is kept in this browser (localStorage), so edits survive a reload.
+const LS_KEY = 'feedRegistry.v1';
+let lastWritten = null;
+
+function fromRegistry(obj) {           // feed_registry.json -> internal rows
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('The file must be a JSON object keyed by feed type.');
+  return Object.entries(obj).map(([name, f]) => {
+    if (!f || typeof f !== 'object' || !f.key_schema || typeof f.key_schema.properties !== 'object')
+      throw new Error(`Feed "${name}" is missing key_schema.properties.`);
+    const r = f.redis || f;          // settings are under "redis"; older files had them at the top level
+    return {name, description: f.description || '', namespace: r.namespace || '', preset_name: f.preset_name || '',
+      is_active: f.is_active !== false, ttl_hours: r.ttl_hours || null, key_fields: r.key_fields || null,
+      sortable_keys: r.sortable_fields || [], text_keys: r.searchable_fields || [],
+      key_schema: f.key_schema, user_prompt: f.prompt_template || '', updated: f.updated || today(),
+      access: f.access && Array.isArray(f.access.rules) ? {...f.access, source: ACCESS_NS} : null};
+  });
+}
+function loadRows(rows) { prompts.splice(0, prompts.length, ...rows.sort((a, b) => a.name.localeCompare(b.name))); }
+function keepLocal() { try { localStorage.setItem(LS_KEY, registryJson()); } catch {} }
+
+// called after every save and delete: keep the registry in this browser
+async function writeRegistry() {
+  keepLocal();
+  lastWritten = new Date();
+  $('writtenAt').textContent = `every feed, keyed by feed type · last updated ${lastWritten.toLocaleTimeString()}`;
+  return true;
+}
+function renderExport() { if (!$('exportBox').hidden) $('exportOut').textContent = registryJson(); }
+function showList() {
+  $('detailView').hidden = true; $('guideView').hidden = true; $('listView').hidden = false;
+  renderList(); $('q').focus();
+}
+
+// ---------- consumer guide: generated from the saved registry ----------
+let guideFeed = null, codeTab = 'curl';
+const guideVals = {};               // payload typed in the validator, per feed
+function examplePayload(p) {
+  const out = {};
+  for (const [k, f] of Object.entries(p.key_schema.properties || {})) out[k] = sampleValue(k, f);
+  return out;
+}
+function keyFieldsOf(p) { const all = Object.keys(p.key_schema.properties || {}); return (p.key_fields || all).filter(f => all.includes(f)); }
+function codeFor(p, tab) {
+  const body = JSON.stringify(examplePayload(p), null, 2);
+  if (tab === 'curl') return `curl -X POST "$FEED_API/feeds/${p.name}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(examplePayload(p))}'`;
+  if (tab === 'python') return `import os, requests\n\nFEED_API = os.environ["FEED_API"]\n\npayload = ${body.replace(/\n/g, '\n')}\n\nresp = requests.post(f"{FEED_API}/feeds/${p.name}", json=payload, timeout=120)\nif resp.status_code == 422:\n    print(resp.json()["details"])   # which fields were wrong\nresp.raise_for_status()\ndata = resp.json()\nprint(data["cache"], data["result"])`;
+  return `# Agents (ADK / Claude) call the feed as an MCP tool.\n# Tool name:  get_${p.name}\n# Arguments:  the payload below; the tool's input schema is this feed's key_schema,\n#             so the agent sees every field, which are required, and their descriptions.\n\n${body}`;
+}
+function guideCheck(p, text) {
+  const errs = [], warns = [];
+  let v; try { v = JSON.parse(text); } catch (e) { return {errs: ['Not valid JSON: ' + e.message], warns}; }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {errs: ['The payload must be a JSON object, like the example.'], warns};
+  const props = p.key_schema.properties || {}, req = p.key_schema.required || [], kf = keyFieldsOf(p);
+  for (const k of req) if (v[k] === undefined || v[k] === null || (typeof v[k] === 'string' && !v[k].trim())) errs.push(`${k} is required.`);
+  for (const [k, x] of Object.entries(v)) {
+    const f = props[k];
+    if (!f) { warns.push(`${k} isn't a field of this feed and will be ignored.`); continue; }
+    const t = f.type || 'string';
+    const ok = t === 'string' ? typeof x === 'string' : t === 'integer' ? Number.isInteger(x) : t === 'number' ? typeof x === 'number' : t === 'boolean' ? typeof x === 'boolean' : true;
+    if (!ok) errs.push(`${k} must be a ${t}${t === 'string' ? ' (in quotes)' : ''}.`);
+    if (f.enum && !f.enum.includes(x)) errs.push(`${k} must be one of: ${f.enum.join(', ')}.`);
+    if (kf.includes(k) && typeof x === 'string' && x.includes('|')) errs.push(`${k} can't contain |, which separates key values.`);
+  }
+  const key = errs.length ? '' : `${p.namespace}:${kf.map(k => normalise(String(v[k] ?? ''))).join('|')}`;
+  return {errs, warns, key};
+}
+function renderGuideCheck() {
+  const p = prompts.find(x => x.name === guideFeed); if (!p) return;
+  const text = $('gPayload').value; guideVals[p.name] = text;
+  const r = guideCheck(p, text);
+  $('gResult').innerHTML = r.errs.map(e => `<div class="e">${esc(e)}</div>`).join('') + r.warns.map(w => `<div class="w">${esc(w)}</div>`).join('')
+    + (r.errs.length ? '' : `<div class="g">Valid. This payload would be accepted, and its result is stored as <span class="mono">${esc(r.key)}</span>. Sending the same values again returns the stored result.</div>`);
+}
+function renderGuide() {
+  const active = prompts.filter(p => p.is_active !== false).sort((a, b) => a.name.localeCompare(b.name));
+  if (!active.some(p => p.name === guideFeed)) guideFeed = active[0]?.name || null;
+  $('gtabs').innerHTML = active.map(p => `<button type="button" role="tab" data-g="${esc(p.name)}" aria-selected="${p.name === guideFeed}">${esc(p.name)}</button>`).join('');
+  const p = active.find(x => x.name === guideFeed);
+  if (!p) { $('guideBody').innerHTML = '<div class="box empty">No active feeds. Consumers can only submit to active feeds.</div>'; return; }
+  const props = p.key_schema.properties || {}, req = p.key_schema.required || [], kf = keyFieldsOf(p);
+  const hasDesc = Object.values(props).some(f => f.description);
+  const rows = Object.entries(props).map(([k, f]) => `<tr>
+      <td class="f">${esc(k)}</td>
+      <td class="c" data-l="Required">${req.includes(k) ? 'Yes' : 'No'}</td>
+      <td class="c" data-l="Identifies the result">${kf.includes(k) ? 'Yes' : 'No'}</td>
+      <td data-l="Type">${esc(f.type || 'string')}${f.enum ? `<div class="note">one of: ${esc(f.enum.join(', '))}</div>` : ''}</td>
+      ${hasDesc ? `<td class="d">${esc(f.description || '')}</td>` : ''}
+      <td class="ex mono">${esc(JSON.stringify(sampleValue(k, f)))}</td></tr>`).join('');
+
+  $('guideBody').innerHTML = `<div class="box gcard">
+    <h2>${esc(p.name)}</h2>
+    <p class="note" style="font-size:14px;margin:0 0 14px">${esc(p.description || '')}${p.preset_name ? ` · runs <span class="mono">${esc(p.preset_name)}</span>` : ''}${p.ttl_hours ? ` · results kept ${p.ttl_hours} h` : ' · results kept until the feed changes'}</p>
+    ${p.access ? `<div class="accnote"><b>Entitlements apply.</b> You only get results you're entitled to: ${p.access.rules.map(r => `<span class="mono">${esc(r.feed_field)}</span> must be one of the values at <span class="mono">${esc(r.access_field)}</span> in your access document`).join(', ')} (from <span class="mono">${esc(p.access.source)}</span>). Submitting a value you aren't entitled to returns 403.</div><div style="height:10px"></div>` : ''}
+    <div class="endpoint"><span class="verb">POST</span><span>$FEED_API/feeds/${esc(p.name)}</span><span class="note" style="font-family:inherit">· JSON body</span></div>
+
+    <h3>Fields</h3>
+    <div style="overflow-x:auto"><table class="ftable"><thead><tr><th>Field</th><th>Required</th><th>Identifies the result</th><th>Type</th>${hasDesc ? '<th>Description</th>' : ''}<th>Example</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">Fields marked "Identifies the result" decide whether a stored result is reused: the same values return the same result.</p>
+
+    <h3>Example payload</h3>
+    <div class="codehead"><span class="note">Every field filled with a valid example value.</span><span class="grow"></span><button type="button" data-copy="example">Copy</button></div>
+    <pre class="code2" id="gExample" style="border-radius:8px;margin-top:6px">${esc(JSON.stringify(examplePayload(p), null, 2))}</pre>
+
+    <h3>Send it</h3>
+    <div class="codehead"><div class="codetabs" role="tablist">${[['curl', 'curl'], ['python', 'Python'], ['agent', 'Agent (MCP)']].map(([k, l]) => `<button type="button" role="tab" data-ct="${k}" aria-selected="${codeTab === k}">${l}</button>`).join('')}</div><span class="grow"></span><button type="button" data-copy="code" style="margin-bottom:4px">Copy</button></div>
+    <pre class="code2" id="gCode">${esc(codeFor(p, codeTab))}</pre>
+
+    <h3>What comes back</h3>
+    <ul class="resp note" style="font-size:13.5px;margin:0;padding-left:18px">
+      <li><b>200</b> with <span class="mono">result</span>, <span class="mono">cache</span> ("hit" if these values were seen before, "miss" if the agent ran) and <span class="mono">meta</span> (when it was generated, when it expires).</li>
+      <li><b>422</b> if the payload doesn't match: <span class="mono">details</span> lists each field that's missing or wrong.</li>
+      ${p.access ? `<li><b>403</b> if you aren't entitled to this feed, or to a value you sent in ${p.access.rules.map(r => `<span class="mono">${esc(r.feed_field)}</span>`).join(', ')}.</li>` : ''}
+      <li><b>409</b> if the feed has been switched off, <b>404</b> if the feed type doesn't exist.</li>
+    </ul>
+
+    <h3>Check a payload before sending</h3>
+    <textarea id="gPayload" rows="9" spellcheck="false" aria-label="Payload to check">${esc(guideVals[p.name] ?? JSON.stringify(examplePayload(p), null, 2))}</textarea>
+    <div class="vres" id="gResult" aria-live="polite"></div>
+  </div>`;
+  renderGuideCheck();
+}
+function showGuide(name) {
+  if (name) guideFeed = name;
+  $('listView').hidden = true; $('detailView').hidden = true; $('guideView').hidden = false;
+  renderGuide(); window.scrollTo(0, 0);
+}
+$('guideBtn').addEventListener('click', () => showGuide());
+$('guideBack').addEventListener('click', showList);
+$('detailGuide').addEventListener('click', () => { if (current) showGuide(current); });
+$('guideView').addEventListener('click', async e => {
+  const g = e.target.closest('[data-g]'); if (g) { guideFeed = g.dataset.g; renderGuide(); return; }
+  const ct = e.target.closest('[data-ct]'); if (ct) { codeTab = ct.dataset.ct; renderGuide(); return; }
+  const cp = e.target.closest('[data-copy]');
+  if (cp) {
+    const text = $(cp.dataset.copy === 'example' ? 'gExample' : 'gCode').textContent;
+    try { await navigator.clipboard.writeText(text); cp.textContent = 'Copied'; } catch { cp.textContent = 'Copy blocked'; }
+    setTimeout(() => cp.textContent = 'Copy', 1500);
+  }
+});
+$('guideView').addEventListener('input', e => { if (e.target.id === 'gPayload') renderGuideCheck(); });
+
+// ---------- access: entitlement mapping ----------
+let accRules = [];   // [{feed_field, access_field}]
+const ACC_RE = /^[a-z][a-z0-9_-]*(:[a-z0-9_-]+)*$/;
+const ACCESS_NS = 'bios_users';
+// the only fields of a bios_users document that feeds can map to; each can be used once per feed
+const ACCESS_FIELDS = ['companies.gfcid', 'companies.country', 'sectors.sector', 'sectors.region'];
+const NS_PREFIX = 'bios_feed_';   // every feed namespace starts with this
+const nsFull = () => { const v = $('ns').value.trim(); return v ? NS_PREFIX + v : ''; };
+let nsTouched = false;            // stop auto-filling once the user edits the namespace   // fixed: access documents are bios_users:<soeid>
+// access field = a path in the access document: name, a.b.c, or list[*].field (a leading "$." is allowed)
+const ACC_PATH_RE = /^[A-Za-z_][A-Za-z0-9_]*(\[\*\])?(\.[A-Za-z_][A-Za-z0-9_]*(\[\*\])?)*$/;
+const accPath = f => (f || '').trim().replace(/^\$\./, '');
+// build an example document shape for a path, merging paths that share a prefix
+function setPath(obj, path, field) {
+  const parts = path.split('.');
+  let cur = obj;
+  parts.forEach((raw, i) => {
+    const list = raw.endsWith('[*]'), key = raw.replace('[*]', ''), last = i === parts.length - 1;
+    if (last && !list) { cur[key] = [`<${field} value>`, `<${field} value>`]; return; }
+    if (last && list) { cur[key] = [`<${field} value>`]; return; }
+    if (list) { if (!Array.isArray(cur[key])) cur[key] = [{}]; cur = cur[key][0]; }
+    else { if (!cur[key] || typeof cur[key] !== 'object' || Array.isArray(cur[key])) cur[key] = {}; cur = cur[key]; }
+  });
+  // a [*] list of objects whose leaf holds one value per item
+  const lastPart = parts[parts.length - 1];
+  if (parts.length > 1 && parts.slice(0, -1).some(x => x.endsWith('[*]')) && !lastPart.endsWith('[*]')) cur[lastPart.replace('[*]', '')] = `<${field} value>`;
+}
+function inKeyNames() { return keys.filter(k => k.inKey && k.name.trim()).map(k => k.name.trim()); }
+// a rule's bios_users choices: its own value plus the fields no other rule of this feed uses
+function accChoices(i) {
+  const r = accRules[i], taken = new Set(accRules.filter((_, j) => j !== i).map(x => x.access_field));
+  const free = ACCESS_FIELDS.filter(a => !taken.has(a));
+  return r.access_field ? [...new Set([r.access_field, ...free])] : ['', ...free];
+}
+function renderAccRules() {
+  const opts = inKeyNames();
+  // each feed field can be mapped once: a rule's list offers its own field plus the In key fields no other rule uses
+  $('accRules').innerHTML = accRules.map((r, i) => {
+    const taken = new Set(accRules.filter((_, j) => j !== i).map(x => x.feed_field));
+    const choices = [...new Set([r.feed_field, ...opts.filter(o => !taken.has(o))])].filter(x => x !== undefined);
+    return `<div class="arule" data-ai="${i}">
+      <select data-af="feed_field" aria-label="Feed field">${choices.map(o => `<option value="${esc(o)}" ${o === r.feed_field ? 'selected' : ''}>${o ? esc(o) : 'Choose a field…'}</option>`).join('')}</select>
+      <span class="arrow">must be in the user's</span>
+      <select data-af="access_field" aria-label="bios_users field">${accChoices(i).map(o => `<option value="${esc(o)}" ${o === r.access_field ? 'selected' : ''}>${o ? esc(o) + (ACCESS_FIELDS.includes(o) ? '' : ' (not allowed)') : 'Choose a bios_users field…'}</option>`).join('')}</select>
+      <button type="button" class="x" data-arm="${i}" aria-label="Remove mapping">×</button></div>`;
+  }).join('');
+  const free = opts.filter(o => !accRules.some(r => r.feed_field === o));
+  const freeAcc = ACCESS_FIELDS.filter(a => !accRules.some(r => r.access_field === a));
+  $('addRule').disabled = !free.length || !freeAcc.length;
+  $('addRule').title = !opts.length ? 'Mark a field as In key to map it' : !free.length ? 'Every In key field is already mapped'
+    : !freeAcc.length ? 'Every bios_users field is already used' : '';
+}
+function accCheck(errs) {
+  const src = ACCESS_NS, opts = inKeyNames();
+  if (!accRules.length) { $('accOut').textContent = 'No access rules: any user who can use this feed gets all of its results.'; return; }
+  const seen = new Set();
+  accRules.forEach((r, i) => {
+    if (!r.feed_field) errs.push(`Access mapping ${i + 1}: choose a feed field.`);
+    else if (!opts.includes(r.feed_field)) errs.push(`Access mapping uses ${r.feed_field}, which isn't an In key field. Only In key fields can be used for access.`);
+    else if (seen.has(r.feed_field)) errs.push(`Access: ${r.feed_field} is mapped twice.`);
+    seen.add(r.feed_field);
+    if (!r.access_field) errs.push(`Access mapping ${i + 1}: choose a bios_users field.`);
+    else if (!ACCESS_FIELDS.includes(r.access_field)) errs.push(`Access mapping ${i + 1}: ${r.access_field} isn't a bios_users field. Choose one of ${ACCESS_FIELDS.join(', ')}.`);
+    else if (accRules.findIndex(x => x.access_field === r.access_field) !== i) errs.push(`Access: ${r.access_field} is used twice.`);
+  });
+  const ns = nsFull() || NS_PREFIX + '<namespace>', name = $('name').value.trim() || current || '<feed type>';
+  const doc = {soeid: 'ab12345', feeds: [name]};
+  const okRules = accRules.filter(r => r.feed_field && ACCESS_FIELDS.includes(r.access_field));
+  for (const r of okRules) setPath(doc, accPath(r.access_field), r.feed_field);
+  const filt = okRules.map(r => `@${r.feed_field}:{<values at $.${accPath(r.access_field)}, joined by |>}`).join(' ');
+  const reads = okRules.map(r => `JSON.GET ${src}:ab12345 '$.${accPath(r.access_field)}'`).join('\n');
+  $('accOut').textContent = `# Access document for a user, keyed by SOEID, e.g. ab12345\nJSON.SET ${src}:ab12345 $ '${JSON.stringify(doc, null, 2)}'\n\n`
+    + (reads ? `# The API reads each mapped path; [*] collects the value from every item in a list\n${reads}\n\n` : '')
+    + `# Every search on this feed is narrowed to the user's values\nFT.SEARCH idx:${ns} "(<the user's query>) ${filt}"\n\n`
+    + `# A submit is refused (403) if a mapped field's value isn't in the user's list.\n# No document, no "${name}" in feeds, or an empty list = no access. ["*"] = all values.`;
+}
+$('showAccRedis').addEventListener('click', () => toggle($('showAccRedis'), $('accOut'), 'Redis details'));
+$('addRule').addEventListener('click', () => { const free = inKeyNames().filter(o => !accRules.some(r => r.feed_field === o)); const freeAcc = ACCESS_FIELDS.filter(a => !accRules.some(r => r.access_field === a)); if (!free.length || !freeAcc.length) return; accRules.push({feed_field: free[0], access_field: freeAcc[0]}); renderAccRules(); check(); $('accRules').lastElementChild.querySelector('select').focus(); });
+$('accRules').addEventListener('click', e => { const b = e.target.closest('[data-arm]'); if (!b) return; accRules.splice(+b.dataset.arm, 1); renderAccRules(); check(); });
+$('accRules').addEventListener('change', e => { const row = e.target.closest('[data-ai]'); if (row && e.target.dataset.af) { accRules[+row.dataset.ai][e.target.dataset.af] = e.target.value; renderAccRules(); check(); } });
+
+// ---------- detail screen ----------
+function showDetail(name) {
+  current = name;
+  const p = prompts.find(x => x.name === name);
+  $('title').textContent = p ? p.name : 'New Feed';
+  $('name').value = p ? p.name : '';
+  $('name').disabled = !!p; $('nameRow').hidden = !!p;
+  $('ttl').value = p && p.ttl_hours ? p.ttl_hours : '';
+  $('desc').value = p ? p.description : '';
+  $('active').checked = p ? p.is_active !== false : true;
+  // namespaces saved before the bios_feed_ rule: suggest bios_feed_<name without bios_>; saving it moves the Redis key (warned on save)
+  $('ns').value = p ? ((p.namespace || '').startsWith(NS_PREFIX) ? p.namespace.slice(NS_PREFIX.length) : (p.namespace || '').replace(/^bios_/, '')) : '';
+  nsTouched = !!p;
+  for (const k in tryVals) delete tryVals[k]; trySig = ''; $('tryBox').open = false;
+  keys = p ? keysFromSchema(p.key_schema, p.sortable_keys || [], p.text_keys || [], p.key_fields || null) : [{name: '', description: '', type: 'string', required: true, inKey: true, sortable: false, text: false, extra: {}}];
+  origSig = p ? keySig() : null;
+  origNs = p ? p.namespace || '' : null;
+  renderKeys();
+  $('schemaOut').hidden = true; $('showSchema').textContent = 'Show schema'; $('showSchema').setAttribute('aria-expanded', 'false');
+  $('indexOut').hidden = true; $('showIndex').textContent = 'Show Redis index'; $('showIndex').setAttribute('aria-expanded', 'false');
+  $('accOut').hidden = true; $('showAccRedis').textContent = 'Show Redis details'; $('showAccRedis').setAttribute('aria-expanded', 'false');
+  $('sampleBox').hidden = true; $('showSample').textContent = 'Show sample JSON'; $('showSample').setAttribute('aria-expanded', 'false');
+  $('preset').value = p ? p.preset_name || '' : '';
+  $('accSrc').value = ACCESS_NS;
+  accRules = p && p.access ? p.access.rules.map(r => ({...r})) : [];
+  renderAccRules();
+  $('prompt').value = p ? p.user_prompt : '';
+  $('save').textContent = p ? 'Save' : 'Create';
+  $('del').hidden = !p;
+  $('status').textContent = p ? 'Last updated ' + p.updated : '';
+  $('saveConfirm').hidden = true;
+  $('listView').hidden = true; $('guideView').hidden = true; $('detailView').hidden = false;
+  check();
+  (p ? $('desc') : $('name')).focus();
+  window.scrollTo(0, 0);
+}
+function check() {
+  const errs = [];
+  const name = $('name').value.trim();
+  if (!/^[a-z][a-z0-9_]{1,62}$/.test(name)) errs.push('Feed Type: lowercase letters, digits and underscores, starting with a letter.');
+  else if (!current && prompts.some(p => p.name === name)) errs.push('A feed of this type already exists.');
+  const ns = nsFull();
+  if (!ns) errs.push('Redis namespace is required: enter the part after bios_feed_.');
+  else if (!/^[a-z0-9][a-z0-9_-]*(:[a-z0-9_-]+)*$/.test($('ns').value.trim())) errs.push('Redis namespace: after bios_feed_, use lowercase letters, digits, _ and -, with : to nest.');
+  const names = keys.map(k => k.name.trim());
+  names.forEach((n, i) => {
+    if (!n) errs.push(`Field ${i + 1} needs a name.`);
+    else if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(n)) errs.push(`Field "${n}": letters, digits and underscores only.`);
+    else if (names.indexOf(n) !== i) errs.push(`Field "${n}" is listed twice.`);
+  });
+  if (!names.some(Boolean)) errs.push('At least one field is required.');
+  // 1. one prompt per namespace, and no namespace nested inside another one's prefix
+  const clash = prompts.find(p => p.name !== current && p.namespace && ns &&
+    (p.namespace === ns || p.namespace.startsWith(ns + ':') || ns.startsWith(p.namespace + ':')));
+  if (clash) errs.push(`Namespace "${ns}" overlaps "${clash.namespace}", used by ${clash.name}. Each feed needs its own namespace.`);
+  // 2. the record ID is built from the In key fields, in row order; an empty optional one leaves an empty segment
+  const idKeys = keys.filter(k => k.inKey && k.name.trim()).map(k => k.name.trim());
+  if (keys.some(k => k.name.trim()) && !idKeys.length) errs.push('Mark at least one field as In key.');
+  const reqSet = new Set(keys.filter(k => k.required).map(k => k.name.trim()));
+  const idPart = idKeys.map(n => '<' + n + '>').join('|') || '<In key fields>';
+  $('nsHint').innerHTML = `Each record is stored as <span class="mono">${esc((ns || '<namespace>') + ':' + idPart)}</span>: `
+    + `the In key field values in order, joined by <span class="mono">|</span>, trimmed and lowercased. An optional In key field left empty keeps its place as an empty segment. Other fields are stored in the record but aren't part of its key, and aren't searchable or sortable.`
+    + `<br>Search index: <span class="mono">${esc('idx:' + (ns || '<namespace>'))}</span>`;
+  renderTry(ns, idKeys, reqSet);
+  const ttl = $('ttl').value.trim();
+  if (ttl && !(Number.isInteger(+ttl) && +ttl > 0)) errs.push('TTL must be a whole number of hours, or empty.');
+  const sig = keySig();
+  const changed = origSig !== null && sig !== origSig;
+  $('saveConfirm').hidden = true;   // any edit cancels a pending confirmation
+  const noReq = !keys.some(k => k.required && k.name.trim());
+  if (noReq) errs.push('Mark at least one field as Required.');
+  $('reqMsg').hidden = !noReq; $('keys').classList.toggle('noreq', noReq);
+  keys.forEach(k => { const n = k.name.trim(); if (k.text && names.includes(n + '_text')) errs.push(`"${n}" is searchable text, which uses the name ${n}_text, but a field already has that name.`); });
+  const schema = schemaFromKeys();
+  const props = Object.keys(schema.properties);
+  renderSchema(); renderIndex(); renderSample();
+  $('params').innerHTML = props.map(k => `<span>{${esc(k)}}</span>`).join('');
+  const text = $('prompt').value;
+  if (!text.trim()) errs.push('Prompt template is empty.');
+  const missing = [...new Set([...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(u => !props.includes(u)))];
+  if (missing.length) errs.push('No field for: ' + missing.map(m => '{' + m + '}').join(', ') + '. Add it under Fields.');
+  accCheck(errs);
+  $('msg').className = errs.length ? 'err' : 'ok';
+  $('msg').textContent = errs.length ? errs.join('\n') : 'Looks good.';
+  $('save').disabled = errs.length > 0;
+  return errs.length ? null : schema;
+}
+
+$('form').addEventListener('input', e => {
+  const el = e.target, row = el.closest('.key');
+  if (el.id === 'ns') nsTouched = true;
+  if (el.id === 'name' && !current && !nsTouched) $('ns').value = el.value.trim().replace(/^bios_(feed_)?/, '');
+  const ar = el.closest('[data-ai]'); if (ar && el.dataset.af) accRules[+ar.dataset.ai][el.dataset.af] = el.value;
+  if (el.dataset.try) { tryVals[el.dataset.try] = el.value; }
+  if (row) {
+    const i = +row.dataset.i, k = keys[i];
+    k[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.f === 'inKey') {
+      if (!k.inKey) { k.sortable = false; k.text = false; }
+      renderKeys(); renderAccRules(); $('keys').children[i].querySelector('[data-f=inKey]').focus();
+    }
+  }
+  check();
+});
+$('form').addEventListener('change', e => { if (e.target.closest('.key')) $('form').dispatchEvent(new Event('input')); });
+$('keys').addEventListener('click', e => {
+  const m = e.target.closest('[data-mv]');
+  if (m) {
+    const i = +m.dataset.i, j = i + +m.dataset.mv;
+    [keys[i], keys[j]] = [keys[j], keys[i]]; renderKeys(); check();
+    $('keys').children[j].querySelector(`[data-mv="${m.dataset.mv}"]`)?.focus();
+    return;
+  }
+  const b = e.target.closest('[data-rm]'); if (!b || keys.length === 1) return;
+  keys.splice(+b.dataset.rm, 1); renderKeys(); check();
+});
+$('addKey').addEventListener('click', () => {
+  keys.push({name: '', description: '', type: 'string', required: false, inKey: false, sortable: false, text: false, extra: {}}); renderKeys(); check();
+  $('keys').lastElementChild.querySelector('input').focus();
+});
+$('showSchema').addEventListener('click', () => { toggle($('showSchema'), $('schemaOut'), 'schema'); renderSchema(); });
+$('showIndex').addEventListener('click', () => { toggle($('showIndex'), $('indexOut'), 'Redis index'); renderIndex(); });
+$('showSample').addEventListener('click', () => { toggle($('showSample'), $('sampleBox'), 'sample JSON'); renderSample(); });
+$('params').addEventListener('click', e => {
+  const t = e.target.closest('span'); if (!t) return;
+  const ta = $('prompt'); ta.setRangeText(t.textContent, ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); check();
+});
+const pattern = (ns, sig) => `${ns}:<${sig.split('|').join('>|<')}>`;   // sig = In key field names
+$('form').addEventListener('submit', e => e.preventDefault());   // never navigate, even if Enter is pressed
+$('save').addEventListener('click', () => save(false));
+$('scYes').addEventListener('click', () => save(true));
+$('scNo').addEventListener('click', () => { $('saveConfirm').hidden = true; $('save').focus(); });
+function save(confirmed) {
+  const schema = check(); if (!schema) return;
+  const ns = nsFull(), sig = keySig();
+  const fieldsMoved = origSig !== null && origSig !== sig, nsMoved = origNs !== null && origNs !== ns;
+  if ((fieldsMoved || nsMoved) && !confirmed) {
+    const what = fieldsMoved && nsMoved ? 'The namespace and the In key fields changed'
+      : nsMoved ? 'The Redis namespace changed' : 'The In key fields or their order changed';
+    $('scBody').innerHTML = `${what}, so the Redis key changes from <span class="mono">${esc(pattern(origNs, origSig))}</span> `
+      + `to <span class="mono">${esc(pattern(ns, sig))}</span>`
+      + (nsMoved ? ` and the search index from <span class="mono">${esc('idx:' + origNs)}</span> to <span class="mono">${esc('idx:' + ns)}</span>` : '')
+      + `. Existing results for this feed will no longer be found and will be cleared.`;
+    $('saveConfirm').hidden = false; $('status').textContent = '';
+    $('saveConfirm').scrollIntoView({block: 'center'}); $('scYes').focus({preventScroll: true});
+    return;
+  }
+  const row = {name: $('name').value.trim(), description: $('desc').value.trim(), namespace: nsFull(), key_schema: schema, sortable_keys: keys.filter(k => k.sortable && k.name.trim()).map(k => k.name.trim()), text_keys: keys.filter(k => k.text && k.name.trim()).map(k => k.name.trim()), key_fields: keys.filter(k => k.inKey && k.name.trim()).map(k => k.name.trim()), ttl_hours: +$('ttl').value || null, is_active: $('active').checked, preset_name: $('preset').value.trim(), user_prompt: $('prompt').value, updated: today()};
+  row.access = accRules.length ? {source: ACCESS_NS, rules: accRules.map(r => ({feed_field: r.feed_field, access_field: accPath(r.access_field)}))} : null;
+  const fieldsChanged = fieldsMoved || nsMoved, oldNs = origNs;
+  const i = prompts.findIndex(p => p.name === row.name);
+  if (i >= 0) prompts[i] = row; else prompts.push(row);
+  prompts.sort((a, b) => a.name.localeCompare(b.name));
+  showDetail(row.name);
+  $('status').textContent = 'Saving…';
+  writeRegistry().then(toFile => {
+    $('status').innerHTML = 'Saved in this browser'
+      + ` · Redis key <span class="mono">${esc(pattern(row.namespace, sig))}</span>`
+      + (fieldsChanged ? ` · the backend would clear old results under <span class="mono">${esc(oldNs)}:</span>` : '');
+  });
+}
+$('del').addEventListener('click', () => {
+  if ($('del').dataset.armed !== current) {            // click twice to confirm
+    $('del').dataset.armed = current; $('del').textContent = 'Click again to delete';
+    setTimeout(() => { $('del').dataset.armed = ''; $('del').textContent = 'Delete'; }, 3000);
+    return;
+  }
+  prompts.splice(prompts.findIndex(p => p.name === current), 1);
+  $('del').dataset.armed = ''; $('del').textContent = 'Delete';
+  const gone = current;
+  showList();
+  writeRegistry().then(toFile => {
+    $('count').textContent = `Deleted ${gone} · ${prompts.length} ${prompts.length === 1 ? 'feed' : 'feeds'}`;
+  });
+});
+
+$('rows').addEventListener('click', e => { const r = e.target.closest('[data-n]'); if (r) showDetail(r.dataset.n); });
+$('rows').addEventListener('keydown', e => { const r = e.target.closest('[data-n]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showDetail(r.dataset.n); } });
+document.querySelector('.grid thead').addEventListener('click', e => {
+  const th = e.target.closest('th'); if (!th) return;
+  sort = {col: th.dataset.col, dir: sort.col === th.dataset.col ? -sort.dir : (th.dataset.col === 'updated' ? -1 : 1)};
+  renderList();
+});
+$('q').addEventListener('input', renderList);
+$('new').addEventListener('click', () => showDetail(null));
+$('exportBtn').addEventListener('click', () => {
+  const box = $('exportBox'), open = box.hidden; box.hidden = !open;
+  $('exportBtn').textContent = open ? 'Hide feed_registry.json' : 'View feed_registry.json'; $('exportBtn').setAttribute('aria-expanded', String(open));
+  $('exportMsg').textContent = ''; renderExport();
+});
+$('copyJson').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(registryJson()); $('exportMsg').textContent = 'Copied to the clipboard.'; }
+  catch { $('exportMsg').textContent = 'Copy was blocked here. Select the text above and copy it instead.'; }
+});
+$('back').addEventListener('click', showList);
+$('cancel').addEventListener('click', showList);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('detailView').hidden) showList(); });
+
+try { const saved = localStorage.getItem(LS_KEY); if (saved) { loadRows(fromRegistry(JSON.parse(saved))); restoredFromBrowser = true; } } catch {}
+showList();
+}
+</script>
+</body>
+</html>

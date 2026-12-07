@@ -1,0 +1,322 @@
+{
+  "bios_company_summary": {
+    "description": "Company news and price summary",
+    "preset_name": "company_summary_agent",
+    "is_active": false,
+    "key_schema": {
+      "type": "object",
+      "required": [
+        "GFCID",
+        "company_name",
+        "period"
+      ],
+      "properties": {
+        "GFCID": {
+          "type": "string"
+        },
+        "company_name": {
+          "type": "string"
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        }
+      }
+    },
+    "prompt_template": "Summarize recent news and price performance for {company_name}\nover the last {period}.",
+    "updated": "2026-12-01",
+    "redis": {
+      "namespace": "bios_feed_company_summary",
+      "key_fields": [
+        "GFCID",
+        "period"
+      ],
+      "key_separator": "|",
+      "key_normalize": "trim_lowercase",
+      "sortable_fields": [
+        "GFCID"
+      ],
+      "searchable_fields": [
+        "GFCID"
+      ],
+      "ttl_hours": 24,
+      "index": {
+        "name": "idx:bios_feed_company_summary",
+        "on": "JSON",
+        "prefix": "bios_feed_company_summary:",
+        "fields": [
+          {
+            "path": "$.GFCID",
+            "as": "GFCID",
+            "type": "TAG",
+            "sortable": true
+          },
+          {
+            "path": "$.period",
+            "as": "period",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.GFCID",
+            "as": "GFCID_text",
+            "type": "TEXT",
+            "sortable": false
+          }
+        ]
+      }
+    }
+  },
+  "bios_insights": {
+    "description": "Get insights for subsidary companies.",
+    "preset_name": "gnb_enrich_insight_agent_api",
+    "is_active": true,
+    "key_schema": {
+      "type": "object",
+      "required": [
+        "l2Gfcid",
+        "companyName",
+        "priority",
+        "subsidairyName",
+        "subsidairyCountry",
+        "subsidairyGfcid"
+      ],
+      "properties": {
+        "l2Gfcid": {
+          "type": "string"
+        },
+        "companyName": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "subsidairyName": {
+          "type": "string"
+        },
+        "subsidairyCountry": {
+          "type": "string"
+        },
+        "subsidairyGfcid": {
+          "type": "string"
+        }
+      }
+    },
+    "prompt_template": "CompanyName: {subsidairyName} CompanyCountry: {subsidairyCountry}",
+    "updated": "2026-12-05",
+    "access": {
+      "source": "bios_users",
+      "rules": [
+        {
+          "feed_field": "l2Gfcid",
+          "access_field": "companies.gfcid"
+        }
+      ]
+    },
+    "redis": {
+      "namespace": "bios_feed_insights",
+      "key_fields": [
+        "l2Gfcid",
+        "subsidairyName",
+        "subsidairyCountry",
+        "subsidairyGfcid"
+      ],
+      "key_separator": "|",
+      "key_normalize": "trim_lowercase",
+      "sortable_fields": [],
+      "searchable_fields": [
+        "l2Gfcid"
+      ],
+      "ttl_hours": null,
+      "index": {
+        "name": "idx:bios_feed_insights",
+        "on": "JSON",
+        "prefix": "bios_feed_insights:",
+        "fields": [
+          {
+            "path": "$.l2Gfcid",
+            "as": "l2Gfcid",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.subsidairyName",
+            "as": "subsidairyName",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.subsidairyCountry",
+            "as": "subsidairyCountry",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.subsidairyGfcid",
+            "as": "subsidairyGfcid",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.l2Gfcid",
+            "as": "l2Gfcid_text",
+            "type": "TEXT",
+            "sortable": false
+          }
+        ]
+      }
+    }
+  },
+  "bios_news_brief_by_region": {
+    "description": "News brief by agent",
+    "preset_name": "news_brief_agent",
+    "is_active": false,
+    "key_schema": {
+      "type": "object",
+      "required": [
+        "region",
+        "topic"
+      ],
+      "properties": {
+        "region": {
+          "type": "string",
+          "enum": [
+            "US",
+            "EMEA",
+            "APAC"
+          ]
+        },
+        "topic": {
+          "type": "string"
+        }
+      }
+    },
+    "prompt_template": "Write a morning brief on {topic} for the {region} desk.",
+    "updated": "2026-11-27",
+    "redis": {
+      "namespace": "bios_feed_news_brief_by_region",
+      "key_fields": [
+        "region"
+      ],
+      "key_separator": "|",
+      "key_normalize": "trim_lowercase",
+      "sortable_fields": [],
+      "searchable_fields": [
+        "region"
+      ],
+      "ttl_hours": 1,
+      "index": {
+        "name": "idx:bios_feed_news_brief_by_region",
+        "on": "JSON",
+        "prefix": "bios_feed_news_brief_by_region:",
+        "fields": [
+          {
+            "path": "$.region",
+            "as": "region",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.region",
+            "as": "region_text",
+            "type": "TEXT",
+            "sortable": false
+          }
+        ]
+      }
+    }
+  },
+  "bios_trigger_analysis": {
+    "description": "Get analysis data based on sector and region",
+    "preset_name": "trigger_analysis_agent_api",
+    "is_active": true,
+    "key_schema": {
+      "type": "object",
+      "required": [
+        "sector",
+        "region",
+        "lookback_days",
+        "detail_level",
+        "research_mode"
+      ],
+      "properties": {
+        "sector": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "lookback_days": {
+          "type": "string"
+        },
+        "detail_level": {
+          "type": "string"
+        },
+        "research_mode": {
+          "type": "string"
+        }
+      }
+    },
+    "prompt_template": "{\n  \"type\": \"trigger_analysis\",\n  \"sectors\": [{sector}],\n  \"regions\": [{region}],\n  \"lookback_days\": {lookback_days},\n  \"detail_level\": \"{detail_level}\",\n  \"research_mode\": \"{research_mode}\"\n}",
+    "updated": "2026-12-05",
+    "access": {
+      "source": "bios_users",
+      "rules": [
+        {
+          "feed_field": "region",
+          "access_field": "sectors.region"
+        }
+      ]
+    },
+    "redis": {
+      "namespace": "bios_feed_trigger_analysis",
+      "key_fields": [
+        "sector",
+        "region"
+      ],
+      "key_separator": "|",
+      "key_normalize": "trim_lowercase",
+      "sortable_fields": [],
+      "searchable_fields": [
+        "sector",
+        "region"
+      ],
+      "ttl_hours": null,
+      "index": {
+        "name": "idx:bios_feed_trigger_analysis",
+        "on": "JSON",
+        "prefix": "bios_feed_trigger_analysis:",
+        "fields": [
+          {
+            "path": "$.sector",
+            "as": "sector",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.region",
+            "as": "region",
+            "type": "TAG",
+            "sortable": false
+          },
+          {
+            "path": "$.sector",
+            "as": "sector_text",
+            "type": "TEXT",
+            "sortable": false
+          },
+          {
+            "path": "$.region",
+            "as": "region_text",
+            "type": "TEXT",
+            "sortable": false
+          }
+        ]
+      }
+    }
+  }
+}
